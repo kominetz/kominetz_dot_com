@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Socials on kominetz.com</title>
+  <style>
+    :root {
+      --bg: #f4f2ec;
+      --panel: #fffdf8;
+      --ink: #1f2a30;
+      --ink-soft: #5b6770;
+      --line: #cfc6b8;
+      --accent: #0f6b6e;
+      --accent-soft: #d7ecec;
+      --nav-width: 290px;
+      --bottom-height: 54px;
+      --top-height: 78px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      font-family: "Segoe UI", "Trebuchet MS", Verdana, sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 18% 10%, #fffdf6 0%, var(--bg) 55%, #ece8de 100%);
+    }
+
+    .app {
+      height: 100%;
+      display: grid;
+      grid-template-rows: var(--top-height) 1fr var(--bottom-height);
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(92deg, #f9f8f3 0%, #f5f0e6 55%, #efe7d9 100%);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+
+    .topbar h1 b {
+      font-weight: 700;
+    }
+
+    .middle {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: var(--nav-width) 1fr;
+    }
+
+    .nav-pane {
+      border-right: 1px solid var(--line);
+      overflow-y: auto;
+      padding: 10px 8px;
+      background: #f6f5f0;
+    }
+
+    .nav-title {
+      margin: 2px 8px 10px;
+      color: var(--ink-soft);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    #summary-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .summary-link {
+      display: block;
+      text-decoration: none;
+      color: var(--ink);
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 0.95rem;
+      line-height: 1.2;
+    }
+
+    .summary-link:hover {
+      background: #f0f7f7;
+      border-color: #c4ddde;
+    }
+
+    .summary-link.active {
+      background: var(--accent-soft);
+      border-color: #a8d0d0;
+      color: #0f4144;
+      font-weight: 600;
+    }
+
+    .content-pane {
+      min-height: 0;
+      background: var(--panel);
+    }
+
+    #content-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .bottombar {
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 12px;
+      background: #f8f6ef;
+    }
+
+    .controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .controls button {
+      border: 1px solid #b7bfc3;
+      background: #ffffff;
+      color: #243036;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 0.86rem;
+      cursor: pointer;
+      min-width: 64px;
+    }
+
+    .controls button:hover:not(:disabled) {
+      border-color: #7ca7a8;
+      background: #f2fbfb;
+    }
+
+    .controls button:disabled {
+      cursor: not-allowed;
+      opacity: 0.46;
+    }
+
+    #position {
+      color: var(--ink-soft);
+      font-size: 0.82rem;
+      margin-left: 8px;
+    }
+
+    .copyright {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 860px) {
+      :root {
+        --top-height: 68px;
+      }
+
+      .middle {
+        grid-template-columns: 1fr;
+        grid-template-rows: 35% 65%;
+      }
+
+      .nav-pane {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .bottombar {
+        grid-template-columns: 1fr;
+        gap: 5px;
+      }
+
+      .copyright {
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>The Socials on <b>kominetz.com</b></h1>
+    </header>
+
+    <section class="middle">
+      <nav class="nav-pane" aria-label="Social summaries navigation">
+        <div class="nav-title">Summaries</div>
+        <ul id="summary-list"></ul>
+      </nav>
+
+      <main class="content-pane">
+        <iframe id="content-frame" title="Selected social summary"></iframe>
+      </main>
+    </section>
+
+    <footer class="bottombar">
+      <div class="controls">
+        <button id="first-btn" type="button">First</button>
+        <button id="prev-btn" type="button">Previous</button>
+        <button id="next-btn" type="button">Next</button>
+        <button id="last-btn" type="button">Last</button>
+        <span id="position" aria-live="polite"></span>
+      </div>
+      <div class="copyright">&copy; 2026 kominetz.com</div>
+    </footer>
+  </div>
+
+  <script>
+    const summaries = [
+      // Newest first. Keep this list in sync with files in this folder.
+      { label: "2026 Q1", file: "thesocials_20260101_20260331.html" },
+      { label: "2025",    file: "thesocials_20250101_20251231.html" },
+      { label: "2024",    file: "thesocials_20240101_20241231.html" },
+      { label: "2023",    file: "thesocials_20230101_20231231.html" },
+      { label: "2022",    file: "thesocials_20220101_20221231.html" },
+      { label: "2021",    file: "thesocials_20210101_20211231.html" },
+      { label: "2020",    file: "thesocials_20200101_20201231.html" },
+      { label: "2019",    file: "thesocials_20190101_20191231.html" },
+      { label: "2018",    file: "thesocials_20180101_20181231.html" },
+      { label: "2017",    file: "thesocials_20170101_20171231.html" },
+      { label: "2016",    file: "thesocials_20160101_20161231.html" },
+      { label: "2015",    file: "thesocials_20150101_20151231.html" },
+      { label: "2014",    file: "thesocials_20140101_20141231.html" },
+      { label: "2013",    file: "thesocials_20130101_20131231.html" },
+      { label: "2012",    file: "thesocials_20120101_20121231.html" },
+      { label: "2011",    file: "thesocials_20110101_20111231.html" },
+      { label: "2010",    file: "thesocials_20100101_20101231.html" },
+      { label: "2009",    file: "thesocials_20090101_20091231.html" },
+      { label: "2008",    file: "thesocials_20080101_20081231.html" },
+      { label: "2007",    file: "thesocials_20070101_20071231.html" },
+    ];
+
+    const listEl = document.getElementById("summary-list");
+    const frameEl = document.getElementById("content-frame");
+    const positionEl = document.getElementById("position");
+
+    const firstBtn = document.getElementById("first-btn");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const lastBtn = document.getElementById("last-btn");
+
+    let currentIndex = 0;
+
+    function renderNav() {
+      listEl.innerHTML = "";
+
+      summaries.forEach((item, index) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = item.file;
+        link.textContent = item.label;
+        link.className = "summary-link";
+        link.dataset.index = String(index);
+
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          selectIndex(index);
+        });
+
+        li.appendChild(link);
+        listEl.appendChild(li);
+      });
+    }
+
+    function updateControls() {
+      firstBtn.disabled = currentIndex <= 0;
+      prevBtn.disabled = currentIndex <= 0;
+      nextBtn.disabled = currentIndex >= summaries.length - 1;
+      lastBtn.disabled = currentIndex >= summaries.length - 1;
+
+      positionEl.textContent = summaries.length
+        ? `${currentIndex + 1} of ${summaries.length}`
+        : "No pages";
+    }
+
+    function updateActiveNav() {
+      const links = listEl.querySelectorAll(".summary-link");
+      links.forEach((link) => {
+        const idx = Number(link.dataset.index);
+        link.classList.toggle("active", idx === currentIndex);
+      });
+    }
+
+    function selectIndex(index) {
+      if (!summaries.length) {
+        frameEl.removeAttribute("src");
+        updateControls();
+        return;
+      }
+
+      currentIndex = Math.max(0, Math.min(index, summaries.length - 1));
+      frameEl.src = summaries[currentIndex].file;
+      updateActiveNav();
+      updateControls();
+    }
+
+    firstBtn.addEventListener("click", () => selectIndex(0));
+    prevBtn.addEventListener("click", () => selectIndex(currentIndex - 1));
+    nextBtn.addEventListener("click", () => selectIndex(currentIndex + 1));
+    lastBtn.addEventListener("click", () => selectIndex(summaries.length - 1));
+
+    renderNav();
+    // Default to most recent (first item).
+    selectIndex(0);
+  </script>
+</body>
+</html>
