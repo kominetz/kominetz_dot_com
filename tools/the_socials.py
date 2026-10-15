@@ -12,10 +12,7 @@ from difflib import SequenceMatcher
 
 # --- Configuration ---
 MASTODON_INSTANCE = "https://jawns.club"
-MASTODON_ACCOUNTS = [
-    {"username": "kominetz", "end_date": None},
-    {"username": "thecorefiles", "end_date": datetime(2026, 3, 5, 23, 59, 59)},
-]
+MASTODON_ACCOUNTS = [ ]
 BLUESKY_HANDLE = "kominetz.bsky.social"
 BLOG_FEEDS = [
     {"name": "theCoreFiles", "url": "https://www.thecorefiles.com/feed/"},
@@ -129,11 +126,60 @@ def strip_html(html_text):
 
 def linkify_urls(text):
     url_pattern = re.compile(r'(https?://[^\s<>\]\)]+)')
-    return url_pattern.sub(r'<a href="\1" target="_blank" rel="noopener noreferrer">\1</a>', text)
+
+    def replace(match):
+        raw_url = match.group(1)
+        display_url = canonicalize_url(raw_url)
+        if display_url.startswith("youtube:"):
+            label = "[YouTube]"
+        else:
+            host = urlsplit(raw_url).netloc.lower()
+            if host.startswith("www."):
+                host = host[4:]
+            if host.startswith("m."):
+                host = host[2:]
+            label = f"[{host or raw_url}]"
+        return f'<a href="{raw_url}" target="_blank" rel="noopener noreferrer">{label}</a>'
+
+    return url_pattern.sub(replace, text)
 
 
 def contains_blog_link(text):
     return any(domain in text for domain in BLOG_DOMAINS)
+
+
+def expand_bluesky_links(text, facets):
+    if not facets:
+        return text
+
+    text_bytes = text.encode("utf-8")
+    pieces = []
+    cursor = 0
+
+    for facet in sorted(facets, key=lambda item: item.get("index", {}).get("byteStart", 0)):
+        index = facet.get("index", {})
+        start = index.get("byteStart")
+        end = index.get("byteEnd")
+        if start is None or end is None or start < cursor or end > len(text_bytes):
+            continue
+
+        pieces.append(text_bytes[cursor:start].decode("utf-8"))
+
+        link_uri = None
+        for feature in facet.get("features", []):
+            if feature.get("$type") == "app.bsky.richtext.facet#link":
+                link_uri = feature.get("uri")
+                break
+
+        if link_uri:
+            pieces.append(link_uri)
+        else:
+            pieces.append(text_bytes[start:end].decode("utf-8"))
+
+        cursor = end
+
+    pieces.append(text_bytes[cursor:].decode("utf-8"))
+    return "".join(pieces)
 
 
 URL_PATTERN = re.compile(r'((?:https?://|www\.|[a-z0-9.-]+\.[a-z]{2,}/)[^\s<>\]\)]+)', re.IGNORECASE)
@@ -392,7 +438,10 @@ def fetch_bluesky_posts(q_start, q_end, summarize):
                 posts.sort(key=lambda p: p["date"])
                 return posts
             if created <= q_end:
-                raw_text = post["record"].get("text", "")
+                raw_text = expand_bluesky_links(
+                    post["record"].get("text", ""),
+                    post["record"].get("facets", []),
+                )
                 rkey = post["uri"].split("/")[-1]
                 url = f"https://bsky.app/profile/{BLUESKY_HANDLE}/post/{rkey}"
 
@@ -404,11 +453,10 @@ def fetch_bluesky_posts(q_start, q_end, summarize):
                     has_image = media.get("$type", "") in ("app.bsky.embed.images", "app.bsky.embed.images#main")
 
                 if not contains_blog_link(raw_text):
-                    display_text = truncate_post(raw_text) if summarize else raw_text.strip()
                     posts.append({
                         "date": created,
                         "date_str": created.strftime("%d %b %Y"),
-                        "text": display_text,
+                        "text": raw_text.strip(),
                         "full_text": raw_text,
                         "url": url,
                         "has_image": has_image,
@@ -435,69 +483,64 @@ def deduplicate_bluesky(mastodon_posts, bluesky_posts):
 
 def build_html(blog_posts, social_posts, label, timespan_arg):
     html = []
-    socials_title = f"The Socials {timespan_arg}".strip()
+    feed_title = f"The Feed {timespan_arg}".strip()
     html.append(f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>{escape(socials_title)}</title>
+<title>{escape(feed_title)}</title>
 <style>
-  body {{ font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #333; max-width: 680px; margin: 20px auto; }}
+  body {{ font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #333; max-width: 800px; margin: 20px auto; }}
   h1 {{ font-size: 22px; border-bottom: 2px solid #333; padding-bottom: 6px; }}
   h2 {{ font-size: 18px; color: #555; margin-top: 28px; }}
-  ul {{ padding-left: 20px; }}
-  li {{ margin-bottom: 12px; }}
+    p {{ margin: 0 0 12px; }}
   a {{ color: #1a73e8; text-decoration: none; }}
   a:hover {{ text-decoration: underline; }}
   .date {{ font-weight: bold; }}
-  .source {{ color: #888; font-style: italic; font-size: 13px; }}
-  .summary {{ display: block; margin-top: 2px; color: #555; }}
-    .post-text {{ display: inline; }}
-    .post-link {{ display: block; margin-top: 2px; }}
+    .source {{ color: #888; font-style: italic; font-size: 13px; }}
+        .summary {{ display: inline; color: #555; }}
+        .post-text {{ display: inline; }}
+        .post-link {{ display: inline; }}
 </style>
 </head>
 <body>
 """)
 
-    html.append(f"<h1>{escape(socials_title)}</h1>")
+    html.append(f"<h1>{escape(feed_title)}</h1>")
 
     # Blog Posts
-    html.append("<h2>Blog Posts</h2>")
+    html.append("<h2>The Blogs</h2>")
     if blog_posts:
-        html.append("<ul>")
         for p in blog_posts:
             html.append(
-                f'<li>'
-                f'<span class="date">{escape(p["date_str"])}</span> &mdash; '
+                f'<p class="blog-item">'
                 f'<a href="{escape(p["url"])}" target="_blank" rel="noopener noreferrer">{escape(p["title"])}</a> '
-                f'<span class="source">({escape(p["source"])})</span>'
+                f'<span class="source">({escape(p["source"])})</span><br>'
+                f'<span class="date">{escape(p["date_str"])}</span> &mdash; '
                 f'<span class="summary">{escape(p["summary"])}</span>'
-                f'</li>'
+                f'</p>'
             )
-        html.append("</ul>")
     else:
         html.append("<p>No blog posts found for this period.</p>")
 
     # Social Media
-    html.append("<h2>Social Media Posts</h2>")
+    html.append("<h2>The Socials</h2>")
     if social_posts:
-        html.append("<ul>")
         for p in social_posts:
             platform = p["source"]
-            link_text = f"On {platform} With Picture" if p.get("has_image") else f"On {platform}"
+            link_text = f"Original Post On {platform} With Picture" if p.get("has_image") else f"Original Post On {platform}"
 
             escaped_text = escape(p["text"]).replace("\n", "<br>")
             linkified_text = linkify_urls(escaped_text)
 
             html.append(
-                f'<li>'
+                f'<p class="social-item">'
                 f'<span class="date">{escape(p["date_str"])}</span> '
                 f'&mdash; '
-                f'<span class="post-text">{linkified_text}</span>'
-                f'<a class="post-link" href="{escape(p["url"])}" target="_blank" rel="noopener noreferrer">[{escape(link_text)}]</a>'
-                f'</li>'
+                f'<span class="post-text">{linkified_text}</span><br>'
+                f'<a class="post-link" href="{escape(p["url"])}" target="_blank" rel="noopener noreferrer">&mdash; {escape(link_text)}</a>'
+                f'</p>'
             )
-        html.append("</ul>")
     else:
         html.append("<p>No social media posts found for this period.</p>")
 
