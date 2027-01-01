@@ -452,7 +452,11 @@ def fetch_bluesky_posts(q_start, q_end, summarize):
                     media = embed.get("media", {})
                     has_image = media.get("$type", "") in ("app.bsky.embed.images", "app.bsky.embed.images#main")
 
-                if not contains_blog_link(raw_text):
+                # Jetpack Social puts the blog URL in the link card, not in the post text.
+                external = embed.get("external") or embed.get("media", {}).get("external", {})
+                card_url = external.get("uri", "")
+
+                if not contains_blog_link(raw_text) and not contains_blog_link(card_url):
                     posts.append({
                         "date": created,
                         "date_str": created.strftime("%d %b %Y"),
